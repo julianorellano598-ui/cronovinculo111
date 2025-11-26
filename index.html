@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cronovínculo: La Sombra Bipolar</title>
+    <!-- Incluye Tailwind CSS para un diseño moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuración de fuente y colores temáticos */
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+        :root {
+            --color-primary: #1e3a8a; /* Azul oscuro futurista */
+            --color-secondary: #fcd34d; /* Amarillo brillante para acentos */
+            --color-text: #e0f2f1; /* Texto claro */
+            --color-background: #0f172a; /* Fondo muy oscuro */
+        }
+        body {
+            font-family: 'Space Mono', monospace;
+            background-color: var(--color-background);
+            color: var(--color-text);
+        }
+        .console-container {
+            border: 4px solid var(--color-secondary);
+            box-shadow: 0 0 20px var(--color-primary);
+        }
+        .btn-action {
+            transition: all 0.2s;
+            border: 1px solid var(--color-secondary);
+        }
+        .btn-action:hover {
+            background-color: var(--color-secondary);
+            color: var(--color-background);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(252, 211, 77, 0.4);
+        }
+        .timeline-pulse {
+            animation: pulse-border 1.5s infinite alternate;
+        }
+        @keyframes pulse-border {
+            from { border-color: rgba(252, 211, 77, 0.5); }
+            to { border-color: rgba(252, 211, 77, 1); }
+        }
+        .timeline-interference {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 15px #ef4444;
+            animation: interference-pulse 0.5s infinite alternate;
+        }
+        @keyframes interference-pulse {
+            from { opacity: 0.8; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <!-- Contenedor principal de la consola -->
+    <div id="game-container" class="console-container w-full max-w-5xl h-full md:h-[90vh] bg-gray-900 rounded-xl overflow-hidden flex flex-col">
+
+        <!-- Panel Superior - Estado y Personaje -->
+        <header class="p-4 bg-gray-800 flex justify-between items-center border-b-2 border-primary">
+            <h1 class="text-xl md:text-2xl font-bold text-secondary">CRONOVÍNCULO 9000</h1>
+            <div class="text-right text-sm">
+                <p>Agente: <span class="text-secondary">Aiden Kronos (16)</span></p>
+                <p>Ubicación: <span id="location-display" class="text-yellow-300">Iniciando...</span></p>
+            </div>
+        </header>
+
+        <!-- Área de Juego Principal -->
+        <main class="flex-grow p-4 md:p-6 overflow-y-auto space-y-4">
+            
+            <!-- Ventana de Diálogo/Misión (Lina & Texto) -->
+            <div class="bg-gray-700 bg-opacity-30 p-4 rounded-lg timeline-pulse" id="dialogue-box">
+                <p class="text-sm text-secondary mb-2">LINA (IA):</p>
+                <p id="dialogue-text" class="text-lg leading-relaxed">Conectando con el Mapa Gamer. Bienvenido, Aiden. Prepara el Cronovínculo.</p>
+            </div>
+
+            <!-- Área de Jugabilidad (Preguntas y Opciones) -->
+            <div id="game-area" class="space-y-4 hidden">
+                <h2 id="mission-title" class="text-xl font-bold text-teal-300"></h2>
+                
+                <!-- Descripción del Contexto/Desafío -->
+                <p id="challenge-description" class="p-3 bg-gray-800 rounded-md text-sm leading-relaxed"></p>
+
+                <!-- Opciones Interactivas -->
+                <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Los botones de opciones se insertarán aquí -->
+                </div>
+
+                <!-- Detección de Interferencia -->
+                <button id="detect-interference-btn" class="w-full mt-4 p-3 bg-red-800 text-white font-bold rounded-lg btn-action hover:bg-red-700 hidden">
+                    DETECTAR INTERFERENCIA DE LA SOMBRA BIPOLAR (Cronovínculo)
+                </button>
+            </div>
+        </main>
+
+        <!-- Panel Inferior - Controles y Estado del Cronovínculo -->
+        <footer class="p-4 bg-gray-800 border-t-2 border-primary">
+            <div id="status-bar" class="flex justify-between items-center text-sm">
+                <span class="text-red-400">Riesgo Temporal: <span id="time-risk">BAJO</span></span>
+                <button id="start-mission-btn" class="p-2 bg-green-600 text-white rounded-md font-bold btn-action">
+                    INICIAR MISIÓN
+                </button>
+            </div>
+            <p class="text-xs text-gray-400 mt-2">Recuerda: No puedes cambiar decisiones históricas reales.</p>
+        </footer>
+    </div>
+
+    <!-- Script del Juego -->
+    <script>
+        // --- VARIABLES GLOBALES DEL JUEGO ---
+        const gameContainer = document.getElementById('game-container');
+        const dialogueText = document.getElementById('dialogue-text');
+        const locationDisplay = document.getElementById('location-display');
+        const gameArea = document.getElementById('game-area');
+        const missionTitle = document.getElementById('mission-title');
+        const challengeDescription = document.getElementById('challenge-description');
+        const optionsContainer = document.getElementById('options-container');
+        const statusBar = document.getElementById('status-bar');
+        const startMissionBtn = document.getElementById('start-mission-btn');
+        const detectInterferenceBtn = document.getElementById('detect-interference-btn');
+
+        let currentMissionIndex = 0;
+        let gameActive = false;
+
+        // --- DATOS DEL JUEGO Y MISIONES ---
+
+        const missions = [
+            {
+                id: 1,
+                location: "Buenos Aires, Argentina (1947)",
+                title: "El Despertar del Populismo: La Fundación Eva Perón",
+                context: "La Sombra Bipolar está intentando sabotear documentos clave sobre los derechos laborales y el papel social de Eva Perón, buscando deslegitimar la movilización de masas. Tu objetivo es asegurar la documentación.",
+                challengeType: 'dialogue',
+                challenge: "Escuchas un 'Eco' temporal: Un agente de La Sombra intenta convencer a un editor de prensa de 'perder' un discurso clave de Evita sobre los derechos de los trabajadores.",
+                options: [
+                    { text: "Usar Cronovínculo para grabar el discurso y asegurar la transcripción original.", success: true, feedback: "¡Éxito! El discurso fue preservado y el agente, detectado. La Sombra Bipolar falla en su intento de silenciar los derechos sociales. La línea temporal está estable." },
+                    { text: "Confrontar directamente al agente.", success: false, feedback: "Fallo. Confrontar al agente te expone y causas una pequeña, pero peligrosa, paradoja. El Mapa Gamer parpadea. ¡Debes ser más sutil, Aiden!" }
+                ]
+            },
+            {
+                id: 2,
+                location: "Berlín Oeste, Alemania (1948)",
+                title: "Tensión Bipolar: El Puente Aéreo de Berlín",
+                context: "La Sombra Bipolar está difundiendo propaganda falsa para convencer a los ciudadanos de Berlín Occidental de que el Plan Marshall es una trampa capitalista, buscando aumentar la dependencia soviética y precipitar una crisis mayor.",
+                challengeType: 'quiz',
+                challenge: "Lina te pide que identifiques la motivación real de la Doctrina Truman para contrarrestar la propaganda de La Sombra Bipolar y estabilizar la situación.",
+                options: [
+                    { text: "A: Aislar a EE. UU. del conflicto europeo.", success: false, feedback: "Incorrecto. Eso es aislacionismo, no la Doctrina Truman. ¡Se ha detectado una leve interferencia temporal!" },
+                    { text: "B: Contener la expansión del comunismo en la Guerra Fría y apoyar a naciones libres.", success: true, feedback: "¡Correcto! La Sombra Bipolar es neutralizada. El principio de contención se mantiene y la tensión Este-Oeste se preserva (por ahora)." },
+                    { text: "C: Impulsar la Revolución Cubana.", success: false, feedback: "Incorrecto. La Revolución Cubana ocurrió mucho después. El Cronovínculo sufre un desajuste. ¡Cuidado!" }
+                ]
+            },
+            {
+                id: 3,
+                location: "La Habana, Cuba (1961)",
+                title: "Crisis y Carrera Armamentista: Playa Girón",
+                context: "La Sombra Bipolar ha introducido información errónea en los informes de inteligencia, intentando que una de las potencias tome una decisión catastrófica que desencadene una guerra nuclear prematura.",
+                challengeType: 'interference',
+                challenge: "Debes usar el 'Detectar Interferencia' del Cronovínculo. La Sombra ha escondido un 'ECHO' que revela la manipulación. ¿Dónde está la clave para la estabilidad?",
+                options: [
+                    // El botón de Interferencia maneja esta lógica.
+                ]
+            },
+            {
+    id: 4,
+    location: "Berlín Este, Alemania (1989)",
+    title: "La Caída del Muro: El Fin de la Sombra en Europa",
+    context: "La Sombra Bipolar intenta convencer a oficiales de guardia de que abran fuego contra los manifestantes, creando un evento violento que nunca ocurrió, alterando la historia.",
+    challengeType: 'quiz',
+    challenge: "Lina te pregunta: ¿Qué factor REAL aceleró la caída del Muro sin derramamiento de sangre?",
+    options: [
+        {
+            text: "A: La orden secreta de la OTAN de invadir Berlín Este.",
+            success: false,
+            feedback: "¡No! Eso jamás ocurrió. Generaste un eco de interferencia peligrosa, Aiden."
+        },
+        {
+            text: "B: La presión popular masiva y las reformas de apertura impulsadas por Gorbachov.",
+            success: true,
+            feedback: "¡Exacto! Miles marchando, un gobierno debilitado y el debilitamiento soviético hicieron que el muro cayera sin violencia."
+        },
+        {
+            text: "C: Un experimento fallido de la CIA que derrumbó parte del muro accidentalmente.",
+            success: false,
+            feedback: "Incorrecto. Ese mito es justo lo que La Sombra quiere que creas."
+        }
+    ]
+},
+{
+    id: 5,
+    location: "La Habana, Cuba (1959)",
+    title: "Cambio de Régimen: El triunfo de la Revolución",
+    context: "La Sombra Bipolar quiere alterar los discursos que explican las causas sociales de la revolución, para que parezca únicamente un conflicto militar.",
+    challengeType: 'dialogue',
+    challenge: "Un Eco temporal manipula documentos históricos. Debes decidir cómo restaurarlos.",
+    options: [
+        {
+            text: "Restaurar los registros sobre desigualdad, pobreza y represión antes de 1959.",
+            success: true,
+            feedback: "Bien hecho, Aiden. La revolución no fue solo un conflicto militar: fue un estallido social profundo."
+        },
+        {
+            text: "Resaltar únicamente el papel militar de Fidel y el Che.",
+            success: false,
+            feedback: "Incorrecto. Eso reduce la complejidad social real y crea una distorsión histórica."
+        }
+    ]
+},
+{
+    id: 6,
+    location: "Cabo Kennedy, EE.UU. (1969)",
+    title: "Aterrizaje Lunar: Eco de Conspiración",
+    context: "La Sombra Bipolar intenta insertar en la línea temporal la teoría falsa de que el alunizaje fue montado, generando caos informativo.",
+    challengeType: 'interference',
+    challenge: "Usa el Cronovínculo para localizar el ECHO conspirativo antes de que se viralice en la línea temporal.",
+    options: [
+        // El botón de Interferencia maneja esta lógica.
+    ]
+},
+
+            {
+    id: 7,
+    location: "Washington D.C., EE.UU. (1973)",
+    title: "Crisis del Petróleo: El Efecto Dominó Energético",
+    context: "La Sombra Bipolar quiere manipular informes sobre el embargo petrolero para hacer creer que fue provocado directamente por potencias europeas, alterando la geopolítica energética.",
+    challengeType: "quiz",
+    challenge: "Lina detecta información adulterada. ¿Cuál fue la causa real del embargo de la OPEP en 1973?",
+    options: [
+        {
+            text: "A: Una represalia por el apoyo occidental a Israel durante la Guerra del Yom Kipur.",
+            success: true,
+            feedback: "Correcto. Esa fue la motivación real. Restableciendo contexto histórico."
+        },
+        {
+            text: "B: Una guerra comercial entre Estados Unidos y Japón.",
+            success: false,
+            feedback: "Incorrecto. Creaste un eco temporal falso vinculado a Asia. No ocurrió."
+        },
+        {
+            text: "C: Una decisión unilateral de Arabia Saudita para aumentar sus ganancias.",
+            success: false,
+            feedback: "Incorrecto. Esa explicación es demasiado reducida. La Sombra intenta simplificar la historia."
+        }
+    ]
+},
+{
+    id: 8,
+    location: "Saigón, Vietnam del Sur (1968)",
+    title: "Guerra de Vietnam: El Reportero Fantasma",
+    context: "La Sombra Bipolar ha creado una noticia falsa que muestra una victoria masiva que nunca ocurrió, cambiando la percepción global del conflicto.",
+    challengeType: "dialogue",
+    challenge: "Encuentras a un periodista con un informe alterado. Debes decidir cómo restablecer la integridad periodística.",
+    options: [
+        {
+            text: "Restaurar el contenido original: testimonios civiles y datos reales del conflicto.",
+            success: true,
+            feedback: "Bien hecho, Aiden. La prensa jugó un papel clave, y la verdad es esencial para la historia."
+        },
+        {
+            text: "Eliminar toda evidencia, incluyendo la versión real.",
+            success: false,
+            feedback: "¡No! Eliminaste información histórica real. La Sombra casi logra su objetivo."
+        }
+    ]
+},
+{
+    id: 9,
+    location: "Silicon Valley, EE.UU. (1983)",
+    title: "Nacimiento de Internet: Ecos del Futuro",
+    context: "La Sombra Bipolar intenta sabotear el desarrollo de ARPANET para impedir la creación de Internet, alterando el destino tecnológico global.",
+    challengeType: "interference",
+    challenge: "Un ECHO está infectando los primeros nodos de la red. Usa el Cronovínculo para aislarlo.",
+    options: []
+},
+{
+                id: 10,
+                location: "Mapa Gamer Central",
+                title: "Conclusión: El Mundo Moderno y la Sombra Derrotada",
+                context: "Has asegurado los hechos clave del populismo y la Guerra Fría. La Sombra Bipolar ha sido repelida, incapaz de lograr su objetivo de un control global sin tensiones ideológicas. La misión ha terminado. ¡Buen trabajo, Agente Kronos!",
+                challengeType: 'end',
+                challenge: "La línea temporal ha sido restaurada. El Cronovínculo se apaga automáticamente.",
+                options: []
+            },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        ];
+
+        let currentMission = missions[currentMissionIndex];
+
+        // --- FUNCIONES DE JUEGO ---
+
+        /**
+         * Inicializa la interfaz y el estado del juego.
+         */
+        function initializeGame() {
+            startMissionBtn.onclick = startMission;
+            dialogueText.textContent = "Agente Aiden Kronos, el Mapa Gamer te ha reclutado. La Sombra Bipolar está activa. Debemos proteger los eventos clave del siglo XX. ¿Estás listo para iniciar la primera misión?";
+            locationDisplay.textContent = "Enlace Temporal";
+            gameActive = false;
+        }
+
+        /**
+         * Inicia la secuencia de misiones.
+         */
+        function startMission() {
+            startMissionBtn.style.display = 'none';
+            gameArea.classList.remove('hidden');
+            gameActive = true;
+            loadMission(0);
+        }
+
+        /**
+         * Carga y muestra los detalles de la misión actual.
+         * @param {number} index - Índice de la misión en el array 'missions'.
+         */
+        function loadMission(index) {
+            if (index >= missions.length) return; // Fin del juego
+            
+            currentMissionIndex = index;
+            currentMission = missions[currentMissionIndex];
+
+            // Actualizar la UI
+            locationDisplay.textContent = currentMission.location;
+            missionTitle.textContent = currentMission.title;
+            challengeDescription.textContent = currentMission.challenge;
+            
+            // Lina da el briefing inicial de la misión
+            setTimeout(() => {
+                dialogueText.textContent = `Lina: Hemos llegado a ${currentMission.location}. Tu tarea inmediata es: ${currentMission.challenge}. Analiza las opciones del Cronovínculo.`;
+            }, 1000);
+
+            // Preparar el área de interacción
+            optionsContainer.innerHTML = '';
+            detectInterferenceBtn.classList.add('hidden');
+            detectInterferenceBtn.disabled = false;
+            gameContainer.classList.remove('timeline-interference');
+            gameContainer.classList.add('timeline-pulse');
+
+
+            if (currentMission.challengeType === 'end') {
+                showEndScreen();
+            } else if (currentMission.challengeType === 'interference') {
+                challengeDescription.textContent = currentMission.challenge + " Usa el botón rojo de abajo para activar tu habilidad.";
+                detectInterferenceBtn.classList.remove('hidden');
+                detectInterferenceBtn.onclick = handleInterferenceDetection;
+            } else {
+                // Configurar botones de opciones (diálogo/quiz)
+                currentMission.options.forEach((option, i) => {
+                    const button = document.createElement('button');
+                    button.textContent = option.text;
+                    button.className = 'btn-action p-3 rounded-lg bg-blue-900 text-white font-semibold text-left hover:bg-blue-800';
+                    button.onclick = () => handleOptionSelection(option.success, option.feedback);
+                    optionsContainer.appendChild(button);
+                });
+            }
+        }
+
+        /**
+         * Maneja la selección de una opción de diálogo o quiz.
+         * @param {boolean} success - Si la opción seleccionada es correcta.
+         * @param {string} feedback - Mensaje de Lina post-selección.
+         */
+        function handleOptionSelection(success, feedback) {
+            // Desactivar botones después de la selección
+            Array.from(optionsContainer.children).forEach(btn => btn.disabled = true);
+
+            dialogueText.textContent = "Lina: " + feedback;
+            
+            // Actualizar estado de riesgo y visual
+            if (!success) {
+                // Fracaso: Aumenta el riesgo temporal y muestra el parpadeo de interferencia
+                document.getElementById('time-risk').textContent = "ALTO (Paradoja Menor)";
+                document.getElementById('time-risk').classList.remove('text-red-400');
+                document.getElementById('time-risk').classList.add('text-yellow-400');
+                gameContainer.classList.add('timeline-interference');
+                gameContainer.classList.remove('timeline-pulse');
+            } else {
+                // Éxito: Restablece el riesgo
+                document.getElementById('time-risk').textContent = "BAJO";
+                document.getElementById('time-risk').classList.remove('text-yellow-400');
+                document.getElementById('time-risk').classList.add('text-red-400');
+            }
+
+            // Esperar un momento y avanzar a la siguiente misión
+            setTimeout(() => {
+                loadMission(currentMissionIndex + 1);
+            }, 3000);
+        }
+
+        function handleInterferenceDetection() {
+
+    let message = "";
+    
+    // Detectar misión actual
+    if (currentMission.id === 3) {
+        message = 
+        "Lina: ¡Interferencia detectada! La Sombra está inflando falsos reportes nucleares. Restaurando informes reales...";
+    }
+    else if (currentMission.id === 6) {
+        message =
+        "Lina: ¡Encontré el ECHO conspirativo! Quieren insertar la mentira de que el alunizaje fue un montaje. Restauremos evidencia real del Apolo 11...";
+    }
+    else if (currentMission.id === 10) {
+        message =
+        "Lina: ¡ECHO localizado! Intentaban borrar las conexiones ARPANET. Restableciendo nodos iniciales... ¡Internet vuelve a existir!";
+    }
+    else {
+        message = "Lina: Interferencia neutralizada exitosamente.";
+    }
+    
+    // Mostrar mensaje
+    dialogueText.textContent = message;
+
+    // Restablecer riesgo temporal
+    const riskDisplay = document.getElementById('time-risk');
+    riskDisplay.textContent = "BAJO";
+    riskDisplay.classList.remove('text-yellow-400');
+    riskDisplay.classList.add('text-red-400');
+
+    // Animaciones
+    gameContainer.classList.remove('timeline-interference');
+    gameContainer.classList.add('timeline-pulse');
+
+    // Desactivar botón
+    detectInterferenceBtn.disabled = true;
+
+    // Avanzar misión
+    setTimeout(() => {
+        loadMission(currentMissionIndex + 1);
+    }, 3000);
+}
+
+        function showEndScreen() {
+            gameArea.innerHTML = `
+                <div class="text-center p-8 bg-green-900 bg-opacity-30 rounded-lg">
+                    <h2 class="text-4xl text-secondary font-bold mb-4">¡MISIÓN CUMPLIDA, AGENTE KRONOS!</h2>
+                    <p class="text-xl leading-relaxed mb-6">El Mapa Gamer ha sido restaurado. Los eventos del Populismo en Argentina y la Guerra Fría se mantuvieron intactos, preservando el complejo equilibrio que define la política moderna.</p>
+                    <p class="text-sm text-gray-300">Aiden y Lina regresan a la Central. La Sombra Bipolar ha sido disuelta. El juego termina, el futuro aguarda.</p>
+                    <button onclick="location.reload()" class="mt-8 p-3 bg-red-600 text-white rounded-md font-bold btn-action">
+                        REINICIAR CRONOVÍNCULO
+                    </button>
+                </div>
+            `;
+            dialogueText.textContent = "Lina: Desconexión del Cronovínculo en curso. Gracias por mantener la integridad temporal, Aiden.";
+            gameContainer.classList.remove('timeline-pulse');
+        }
+
+        // --- INICIO DE LA APLICACIÓN ---
+        window.onload = initializeGame;
+
+    </script>
+</body>
+</html>
